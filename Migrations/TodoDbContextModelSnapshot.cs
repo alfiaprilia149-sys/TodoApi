@@ -15,7 +15,7 @@ namespace TodoApi.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "8.0.0");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
             modelBuilder.Entity("TodoApi.Models.Category", b =>
                 {
@@ -32,6 +32,21 @@ namespace TodoApi.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("TodoApi.Models.Tag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Tags");
+                });
+
             modelBuilder.Entity("TodoApi.Models.Todo", b =>
                 {
                     b.Property<int>("Id")
@@ -41,6 +56,9 @@ namespace TodoApi.Migrations
                     b.Property<int?>("CategoryId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("INTEGER");
 
@@ -48,11 +66,61 @@ namespace TodoApi.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("UserId");
+
                     b.ToTable("Todos");
+                });
+
+            modelBuilder.Entity("TodoApi.Models.TodoTag", b =>
+                {
+                    b.Property<int>("TodoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("TodoId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("TodoTags");
+                });
+
+            modelBuilder.Entity("TodoApi.Models.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("TodoApi.Models.Todo", b =>
@@ -61,10 +129,52 @@ namespace TodoApi.Migrations
                         .WithMany("Todos")
                         .HasForeignKey("CategoryId");
 
+                    b.HasOne("TodoApi.Models.User", "User")
+                        .WithMany("Todos")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Category");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TodoApi.Models.TodoTag", b =>
+                {
+                    b.HasOne("TodoApi.Models.Tag", "Tag")
+                        .WithMany("TodoTags")
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TodoApi.Models.Todo", "Todo")
+                        .WithMany("TodoTags")
+                        .HasForeignKey("TodoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tag");
+
+                    b.Navigation("Todo");
                 });
 
             modelBuilder.Entity("TodoApi.Models.Category", b =>
+                {
+                    b.Navigation("Todos");
+                });
+
+            modelBuilder.Entity("TodoApi.Models.Tag", b =>
+                {
+                    b.Navigation("TodoTags");
+                });
+
+            modelBuilder.Entity("TodoApi.Models.Todo", b =>
+                {
+                    b.Navigation("TodoTags");
+                });
+
+            modelBuilder.Entity("TodoApi.Models.User", b =>
                 {
                     b.Navigation("Todos");
                 });

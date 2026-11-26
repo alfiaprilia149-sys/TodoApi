@@ -1,71 +1,51 @@
-using Microsoft.EntityFrameworkCore;
 using TodoApi.Models;
-using TodoApi.Data;
+using TodoApi.Repositories.Interfaces;
 
 namespace TodoApi.Services;
 
 public class CategoriesService
 {
-    private readonly TodoDbContext _context;
-
-    public CategoriesService(TodoDbContext context)
+    private readonly ICategoryRepository _categoryRepository;
+    public CategoriesService(ICategoryRepository categoryRepository)
     {
-        _context = context;
+        _categoryRepository = categoryRepository;
     }
-
-    // GET: Mengambil semua kategori
     public async Task<List<Category>> GetAllAsync()
     {
-        return await _context.Categories.ToListAsync();
+        return await _categoryRepository.GetAllAsync();
     }
-
-    // GET: Mengambil kategori berdasarkan ID
     public async Task<Category?> GetByIdAsync(int id)
     {
-        return await _context.Categories.FindAsync(id);
+        return await _categoryRepository.GetByIdAsync(id);
     }
-
-    // CREATE: Menambahkan kategori baru
     public async Task<Category> CreateAsync(string name)
     {
         var category = new Category
         {
             Name = name
         };
-        _context.Categories.Add(category);
-        await _context.SaveChangesAsync();
-        return category;
+        return await _categoryRepository.AddAsync(category);
     }
 
-    // UPDATE: Mengubah kategori
     public async Task<Category?> UpdateAsync(int id, string name)
     {
-        var category = await GetByIdAsync(id);
-
+        var category = await _categoryRepository.GetByIdAsync(id);
         if (category == null)
         {
             return null;
         }
-
         category.Name = name;
-        await _context.SaveChangesAsync();
-
-        return category;
+        return await _categoryRepository.UpdateAsync(category);
     }
 
-    // DELETE: Menghapus kategori
     public async Task<bool> DeleteAsync(int id)
     {
-        var category = await GetByIdAsync(id);
-
+        var category = await _categoryRepository.GetByIdAsync(id);
         if (category == null)
         {
             return false;
         }
-
-        _context.Categories.Remove(category);
-        await _context.SaveChangesAsync();
-
+        await _categoryRepository.DeleteAsync(category);
         return true;
     }
 }

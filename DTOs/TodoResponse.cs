@@ -7,4 +7,5 @@ public class TodoResponse
     public bool IsCompleted { get; internal set; }
     public int? CategoryId { get; set; }
     public CategoryResponse? Category { get; set; }
+    public DateTime? DueDate { get; set; }
 }

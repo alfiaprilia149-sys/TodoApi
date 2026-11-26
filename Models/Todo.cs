@@ -13,4 +13,10 @@ public class Todo
     public bool IsCompleted { get; set; } = false;
     public int? CategoryId { get; set; }
     public Category? Category { get; set; }
+    public DateTime? DueDate { get; set; }
+
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+
+    public ICollection<TodoTag> TodoTags { get; set; } = new List<TodoTag>();
 }

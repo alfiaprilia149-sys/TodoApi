@@ -10,4 +10,5 @@ public class CreateTodoRequest
     public string Title { get; set; } = "";
     public bool IsCompleted { get; set; } = false;
     public int? CategoryId { get; set; }
+    public DateTime? DueDate { get; set; }
 }

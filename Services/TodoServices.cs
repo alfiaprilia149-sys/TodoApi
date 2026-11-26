@@ -1,93 +1,95 @@
-using Microsoft.EntityFrameworkCore;
-using TodoApi.Data;
 using TodoApi.Models;
+using TodoApi.Repositories.Interfaces;
 
 namespace TodoApi.Services;
 
 public class TodoService
 {
-    private readonly TodoDbContext _context;
+    private readonly ITodoRepository _todoRepository;
 
-    public TodoService(TodoDbContext context)
+    public TodoService(ITodoRepository todoRepository)
     {
-        _context = context;
+        _todoRepository = todoRepository;
     }
 
-    public async Task<bool> CategoryExistsAsync(int? categoryId) // Memeriksa apakah kategori yang akan dicari tersedia
+    public async Task<bool> AssignTagsAsync(
+        int todoId,
+        List<int> tagIds,
+        int userId)
     {
-    if (categoryId == null)
-    {
-        return true;
+        return await _todoRepository.AssignTagsAsync(
+            todoId,
+            tagIds,
+            userId
+        );
     }
 
-    return await _context.Categories
-        .AnyAsync(c => c.Id == categoryId);
-    }
-
-    public async Task<List<Todo>> GetAllAsync( // Memeriksa apakah kategori tersedia & memfilter berdasarkan judul dan kategori
-    string? search = null,
-    int? categoryId = null)
+    public async Task<List<Tag>> GetTagsByTodoIdAsync(
+        int todoId,
+        int userId)
     {
-    var query = _context.Todos
-        .Include(t => t.Category)
-        .AsQueryable();
+        return await _todoRepository.GetTagsByTodoIdAsync(
+            todoId,
+            userId
+        );
+    }
 
-    if (!string.IsNullOrWhiteSpace(search)) // Filter berdasarkan judul
+    public async Task<bool> CategoryExistsAsync(int? categoryId)
     {
-        query = query.Where(t =>
-            t.Title.Contains(search));
+        if (categoryId == null)
+        {
+            return true;
+        }
+
+        return await _todoRepository.CategoryExistsAsync(
+            categoryId.Value
+        );
     }
 
-    if (categoryId.HasValue) // Filter berdasarkan kategori
+    public async Task<List<Todo>> GetAllAsync(
+        int userId,
+        string? search = null,
+        int? categoryId = null)
     {
-        query = query.Where(t =>
-            t.CategoryId == categoryId);
+        return await _todoRepository.GetAllAsync(
+            userId,
+            search,
+            categoryId
+        );
     }
 
-    return await query.ToListAsync();
-    }
-
-    public async Task<List<Todo>> GetAllAsync() // READ: Mengambil semua Todo
+    public async Task<Todo?> GetByIdAsync(int id, int userId)
     {
-        return await _context.Todos
-            .Include(t => t.Category)
-            .ToListAsync();
+        return await _todoRepository.GetByIdAsync(id, userId);
     }
 
-    public async Task<Todo?> GetByIdAsync(int id) // READ: Mengambil Todo berdasarkan ID
-    {
-        return await _context.Todos
-            .Include(t => t.Category)
-            .FirstOrDefaultAsync(t => t.Id == id);
-    }
-
-    public async Task<Todo> CreateAsync( // CREATE: Menambahkan Todo
+    public async Task<Todo> CreateAsync(
         string title,
         bool isCompleted,
-        int? categoryId)
+        int? categoryId,
+        DateTime? dueDate,
+        int userId)
     {
         var todo = new Todo(0, title)
         {
             IsCompleted = isCompleted,
-            CategoryId = categoryId
+            CategoryId = categoryId,
+            DueDate = dueDate,
+            UserId = userId
         };
 
-        _context.Todos.Add(todo);
-
-        await _context.SaveChangesAsync();
-
-        return await _context.Todos // Mengambil kembali Todo beserta Category
-            .Include(t => t.Category)
-            .FirstAsync(t => t.Id == todo.Id);
+        return await _todoRepository.AddAsync(todo);
     }
 
-    public async Task<Todo?> UpdateAsync( // UPDATE: Mengubah Todo
+    public async Task<Todo?> UpdateAsync(
         int id,
         string title,
         bool isCompleted,
-        int? categoryId)
+        int? categoryId,
+        DateTime? dueDate,
+        int userId)
     {
-        var todo = await GetByIdAsync(id);
+        var todo = await _todoRepository.GetByIdAsync(id, userId);
 
         if (todo == null)
         {
@@ -97,26 +99,19 @@ public class TodoService
         todo.Title = title;
         todo.IsCompleted = isCompleted;
         todo.CategoryId = categoryId;
+        todo.DueDate = dueDate;
 
-        await _context.SaveChangesAsync();
-
-        return await _context.Todos
-            .Include(t => t.Category)
-            .FirstAsync(t => t.Id == id);
+        return await _todoRepository.UpdateAsync(todo);
     }
 
-    public async Task<bool> DeleteAsync(int id) // DELETE: Menghapus Todo
+    public async Task<bool> DeleteAsync(int id, int userId)
     {
-        var todo = await GetByIdAsync(id);
-
+        var todo = await _todoRepository.GetByIdAsync(id, userId);
         if (todo == null)
         {
             return false;
         }
-
-        _context.Todos.Remove(todo);
-
-        await _context.SaveChangesAsync();
+        await _todoRepository.DeleteAsync(todo);
 
         return true;
     }

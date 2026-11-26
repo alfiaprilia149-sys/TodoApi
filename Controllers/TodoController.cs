@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TodoApi.DTOs;
 using TodoApi.Models;
@@ -7,6 +9,7 @@ namespace TodoApi.Controllers;
 
 [ApiController]
 [Route("api/todos")]
+[Authorize]
 public class TodosController : ControllerBase
 {
     private readonly TodoService _todoService;
@@ -16,7 +19,23 @@ public class TodosController : ControllerBase
         _todoService = todoService;
     }
 
-    // Mengubah Todo menjadi TodoResponse
+    private int GetCurrentUserId()
+    {
+        var userId = User.FindFirst(
+            ClaimTypes.NameIdentifier
+        )?.Value;
+
+        if (string.IsNullOrEmpty(userId) ||
+            !int.TryParse(userId, out var parsedUserId))
+        {
+            throw new UnauthorizedAccessException(
+                "User ID tidak ditemukan dalam token."
+            );
+        }
+
+        return parsedUserId;
+    }
+
     private static TodoResponse ToResponse(Todo todo)
     {
         return new TodoResponse
@@ -25,7 +44,7 @@ public class TodosController : ControllerBase
             Title = todo.Title,
             IsCompleted = todo.IsCompleted,
             CategoryId = todo.CategoryId,
-
+            DueDate = todo.DueDate,
             Category = todo.Category == null ? null : new CategoryResponse
             {
                 Id = todo.Category.Id,
@@ -34,59 +53,52 @@ public class TodosController : ControllerBase
         };
     }
 
-    // GET: Mengambil semua Todo dengan filter berdasarkan judul dan kategori
-    [HttpGet]
     [HttpGet]
     public async Task<ActionResult<List<TodoResponse>>> GetAll(
-    [FromQuery] string? search,
-    [FromQuery] int? categoryId)
+        [FromQuery] string? search,
+        [FromQuery] int? categoryId)
     {
-    var todos = await _todoService.GetAllAsync(
-        search,
-        categoryId
-    );
-
-    var response = todos.Select(ToResponse).ToList();
-
-    return Ok(response);
+        var userId = GetCurrentUserId();
+        var todos = await _todoService.GetAllAsync(
+            userId,
+            search,
+            categoryId
+        );
+        var response = todos.Select(ToResponse).ToList();
+        return Ok(response);
     }
 
-    // GET: Mengambil Todo berdasarkan ID
     [HttpGet("{id}")]
     public async Task<ActionResult<TodoResponse>> GetById(int id)
     {
-        var todo = await _todoService.GetByIdAsync(id);
-
+        var userId = GetCurrentUserId();
+        var todo = await _todoService.GetByIdAsync(id, userId);
         if (todo == null)
         {
             return NotFound("Todo tidak ditemukan");
         }
-
         return Ok(ToResponse(todo));
     }
 
-    // POST: Menambahkan Todo baru
     [HttpPost]
     public async Task<ActionResult<TodoResponse>> Create(
         CreateTodoRequest request)
     {
-        // Periksa apakah kategori tersedia
+        var userId = GetCurrentUserId();
         var categoryExists = await _todoService
             .CategoryExistsAsync(request.CategoryId);
-
         if (!categoryExists)
         {
             return BadRequest("CategoryId tidak ditemukan");
         }
-
         var todo = await _todoService.CreateAsync(
             request.Title,
             request.IsCompleted,
-            request.CategoryId
+            request.CategoryId,
+            request.DueDate,
+            userId
         );
-
         var response = ToResponse(todo);
-
         return CreatedAtAction(
             nameof(GetById),
             new { id = todo.Id },
@@ -94,65 +106,106 @@ public class TodosController : ControllerBase
         );
     }
 
-    // PUT: Mengubah Todo berdasarkan ID
     [HttpPut("{id}")]
     public async Task<ActionResult<TodoResponse>> Update(
         int id,
         UpdateTodoRequest request)
     {
+        var userId = GetCurrentUserId();
         var categoryExists = await _todoService
             .CategoryExistsAsync(request.CategoryId);
-
         if (!categoryExists)
         {
             return BadRequest("CategoryId tidak ditemukan");
         }
-
         var todo = await _todoService.UpdateAsync(
             id,
             request.Title,
             request.IsCompleted,
-            request.CategoryId
+            request.CategoryId,
+            request.DueDate,
+            userId
         );
-
         if (todo == null)
         {
             return NotFound("Todo tidak ditemukan");
         }
-
         return Ok(ToResponse(todo));
     }
 
-    // DELETE: Menghapus Todo berdasarkan ID
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var success = await _todoService.DeleteAsync(id);
-
+        var userId = GetCurrentUserId();
+        var success = await _todoService.DeleteAsync(id, userId);
         if (!success)
         {
             return NotFound("Todo tidak ditemukan");
         }
-
         return Ok(new
         {
             message = "Todo dengan ID " + id + " berhasil dihapus"
         });
     }
 
-    // GET: api/todos/category/1
     [HttpGet("category/{categoryId}")]
     public async Task<ActionResult<List<TodoResponse>>> GetByCategoryId(
         int categoryId)
     {
-        var allTodos = await _todoService.GetAllAsync();
-
-        var todos = allTodos
-            .Where(todo => todo.CategoryId == categoryId)
-            .ToList();
-
+        var userId = GetCurrentUserId();
+        var todos = await _todoService.GetAllAsync(
+            userId,
+            categoryId: categoryId
+        );
         var response = todos.Select(ToResponse).ToList();
+        return Ok(response);
+    }
 
+    [HttpPut("{id}/tags")]
+    public async Task<IActionResult> AssignTags(
+        int id,
+        AssignTagsRequest request)
+    {
+        var userId = GetCurrentUserId();
+        var success = await _todoService.AssignTagsAsync(
+            id,
+            request.TagIds,
+            userId
+        );
+        if (!success)
+        {
+            return BadRequest(new
+            {
+                message = "Todo tidak ditemukan atau terdapat Tag ID yang tidak valid."
+            });
+        }
+        return Ok(new
+        {
+            message = "Tag berhasil dihubungkan dengan Todo."
+        });
+    }
+
+    [HttpGet("{id}/tags")]
+    public async Task<ActionResult<List<TagResponse>>> GetTags(int id)
+    {
+        var userId = GetCurrentUserId();
+        var todo = await _todoService.GetByIdAsync(id, userId);
+        if (todo == null)
+        {
+            return NotFound(new
+            {
+                message = "Todo tidak ditemukan."
+            });
+        }
+        var tags = await _todoService.GetTagsByTodoIdAsync(
+            id,
+            userId
+        );
+        var response = tags.Select(tag => new TagResponse
+        {
+            Id = tag.Id,
+            Name = tag.Name
+        }).ToList();
         return Ok(response);
     }
 }
